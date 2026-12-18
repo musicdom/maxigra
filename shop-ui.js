@@ -37,30 +37,22 @@ const productDescriptions={
  tournament_ticket:'Билет на турнир «Битва за призы». Покупка пока не подключена.'
 };
 function render(){
- const box=document.getElementById('shop-content');const shop=window.CheckersShop;if(!box||!shop)return;
- const s=shop.state||{},c=shop.catalog||{};const boards=(shop.boardIds||[]).filter(id=>c[id]);const extras=Object.entries(c).filter(([id])=>!boards.includes(id)&&id!=='starter_pack'&&id!=='tournament_ticket');const ticket=c.tournament_ticket;
- const card=(id,x)=>{const isFree=x.price===0,isOwned=shop.owned(id),selected=s.selectedBoard===id;return `<article class="shop-item board-shop-item ${isOwned?'is-owned':''} ${selected?'is-selected':''}"><div class="shop-board-preview"><img src="${esc(x.image)}" alt="${esc(x.title)}" loading="eager"></div><div class="shop-item-main"><span class="shop-tag">${esc(x.tag)}</span><h3>${esc(x.title)}</h3><p>${esc(x.desc)}</p><button class="shop-buy btn ${isOwned?'btn--secondary':'btn--primary'}" data-shop-id="${esc(id)}">${isFree?(isOwned?(selected?'✓ Выбрано':'Выбрать'):'Бесплатно'):isOwned?(selected?'✓ Выбрано':'Выбрать'):x.price+' ₽'}</button></div></article>`};
- box.innerHTML=`<div class="shop-balance"><span>Ваши предметы</span><b>${s.owned?.length||0}</b></div>${ticket?`<h3 class="shop-section-title">Турниры</h3><article class="shop-item tournament-shop-item"><div class="shop-item-icon">🏆</div><div class="shop-item-main"><span class="shop-tag">БИЛЕТ · 199 ₽</span><h3>${esc(ticket.title)}</h3><p>${esc(ticket.desc)}</p><p class="tournament-shop-note">Участие закрепляется за аккаунтом MAX после выдачи билета.</p></div><button type="button" class="shop-buy btn btn--primary" disabled aria-disabled="true" title="Покупка пока не подключена">Скоро</button></article>`:'' }<h3 class="shop-section-title">Доски</h3><div class="shop-grid shop-board-grid">${boards.map(id=>card(id,c[id])).join('')}</div>${extras.length?`<h3 class="shop-section-title">Дополнительно</h3><div class="shop-grid">${extras.map(([id,x])=>{const isOwned=shop.owned(id),selected=s.selectedPieces===id;const isHints=id==='hints';return `<article class="shop-item ${isOwned?'is-owned':''} ${selected?'is-selected':''} ${isHints?'hints-shop-item':''}"><div class="shop-item-icon">${x.icon||'🎁'}</div><div class="shop-item-main"><span class="shop-tag">${esc(x.tag)}</span><h3>${esc(x.title)}</h3><p>${esc(x.desc)}</p>${isHints?`<div class="hints-balance"><span>У вас</span><b>${Number(s.hints)||0}</b><span>шт.</span></div>`:''}</div><button class="shop-buy btn btn--primary" data-shop-id="${esc(id)}">${isHints?'Купить 50 · '+x.price+' ₽':isOwned?(selected?'✓ Выбрано':'Использовать'):x.price+' ₽'}</button></article>`}).join('')}</div>`:''}`;
+ const box=document.getElementById('shop-content'),shop=window.CheckersShop;if(!box||!shop)return;
+ const s=shop.state||{},c=shop.catalog||{},boards=(shop.boardIds||[]).filter(id=>c[id]&&id!=='board_original');
+ const extras=Object.entries(c).filter(([id])=>!boards.includes(id)&&id!=='board_original'&&id!=='starter_pack'&&id!=='tournament_ticket');
+ const ticket=c.tournament_ticket,count=Array.isArray(s.owned)?s.owned.length:0;
+ const card=(id,x)=>{const owned=shop.owned(id),selected=s.selectedBoard===id;return `<article class="store-product ${owned?'is-owned':''} ${selected?'is-selected':''}"><div class="store-product-art"><img src="${esc(x.image)}" alt="${esc(x.title)}" loading="eager"><span class="store-product-label">${esc(x.tag||'ДОСКА')}</span>${owned?'<span class="store-owned-mark">✓ В коллекции</span>':''}</div><div class="store-product-info"><div><h3>${esc(x.title)}</h3><p>${esc(x.desc)}</p></div><button class="store-buy" data-shop-id="${esc(id)}">${owned?(selected?'✓ Выбрано':'Выбрать'):`Купить <b>${Number(x.price).toLocaleString('ru-RU')} ₽</b>`}</button></div></article>`};
+ box.innerHTML=`<div class="store-shell"><header class="store-heading"><div><span class="store-eyebrow">КОЛЛЕКЦИЯ И УЛУЧШЕНИЯ</span><h2>Магазин</h2><p>Соберите свой стиль игры.</p></div><div class="store-balance"><span>В коллекции</span><strong>${count}</strong></div></header><nav class="store-categories"><a href="#store-boards">Доски</a><a href="#store-upgrades">Улучшения</a></nav><section id="store-boards" class="store-section"><div class="store-section-head"><div><span class="store-eyebrow">ВЫБЕРИТЕ ОФОРМЛЕНИЕ</span><h3>Игровые доски</h3></div><span class="store-section-count">${boards.length} предмета</span></div><div class="store-products-grid">${boards.map(id=>card(id,c[id])).join('')}</div><div class="store-original-row"><span>Базовая доска</span><strong>Оригинал</strong><span class="store-free">Бесплатно · доступна всегда</span></div></section>${ticket?`<section class="store-section"><div class="store-section-head"><div><span class="store-eyebrow">СОБЫТИЯ</span><h3>Турниры</h3></div></div><article class="store-feature-product"><div class="store-feature-icon">🏆</div><div><h3>${esc(ticket.title)}</h3><p>${esc(ticket.desc)}</p><span>Продажа пока не подключена</span></div><button disabled>Скоро</button></article></section>`:''}<section id="store-upgrades" class="store-section"><div class="store-section-head"><div><span class="store-eyebrow">ДОПОЛНИТЕЛЬНЫЕ ВОЗМОЖНОСТИ</span><h3>Улучшения</h3></div></div><div class="store-upgrades-grid">${extras.map(([id,x])=>{const owned=shop.owned(id),selected=s.selectedPieces===id,isHints=id==='hints';return `<article class="store-upgrade"><div class="store-upgrade-icon">${esc(x.icon||'✦')}</div><div class="store-upgrade-copy"><span class="store-product-label">${esc(x.tag||'УЛУЧШЕНИЕ')}</span><h3>${esc(x.title)}</h3><p>${esc(x.desc)}</p>${isHints?`<small>Ваш запас: <b>${Number(s.hints)||0}</b></small>`:''}</div><button class="store-buy" data-shop-id="${esc(id)}">${isHints?`50 шт. · ${x.price} ₽`:owned?(selected?'✓ Активно':'Использовать'):`Купить · ${x.price} ₽`}</button></article>`}).join('')}</div></section></div>`;
  box.querySelectorAll('[data-shop-id]').forEach(btn=>btn.addEventListener('click',async()=>{
-  const id=btn.dataset.shopId;if(id==='tournament_ticket'){showNotice('Покупка билета пока не подключена.');return}if(pendingPurchases.has(id))return;
-  const item=c[id];if(!item)return;
-  btn.disabled=true;
+  const id=btn.dataset.shopId;if(pendingPurchases.has(id))return;const item=c[id];if(!item)return;btn.disabled=true;
   try{
-   if(shop.owned(id)){
-    if(boards.includes(id))await shop.selectBoard(id);else if(id==='gold')await shop.selectPieces(id);else if(id==='master')shop.setAI(4);
-   }else{
-    const confirmed=await confirmPurchase({title:item.title,price:item.price,desc:productDescriptions[id]||item.desc,icon:item.icon||'🛍️'});
-    if(!confirmed){btn.disabled=false;return}
-    pendingPurchases.add(id);
-    btn.disabled=true;
-    btn.textContent='Создаём заказ…';
-    const order=await shop.buy(id);
-    if(order?.sentToBot){showNotice('Сообщение с доской и кнопкой оплаты отправлено в бот MAX. Откройте чат с ботом.')}
-    else{const paymentUrl=order?.paymentUrl||order?.paymentOptions?.wallet;if(!paymentUrl)throw new Error('PAYMENT_NOT_CONFIGURED');showNotice('Заказ создан. Открываем оплату ЮMoney…');if(!openPayment(paymentUrl))throw new Error('PAYMENT_OPEN_FAILED')}
-   }
+   if(shop.owned(id)){if(boards.includes(id))await shop.selectBoard(id);else if(id==='gold')await shop.selectPieces(id);else if(id==='master')shop.setAI(4);render();return}
+   const confirmed=await confirmPurchase({title:item.title,price:item.price,desc:productDescriptions[id]||item.desc,icon:item.icon||'🛍️'});if(!confirmed){btn.disabled=false;return}
+   pendingPurchases.add(id);btn.textContent='Создаём заказ…';const order=await shop.buy(id);
+   if(order?.sentToBot)showNotice('Сообщение с доской и кнопкой оплаты отправлено в бот MAX. Откройте чат с ботом.');
+   else{const paymentUrl=order?.paymentUrl||order?.paymentOptions?.wallet;if(!paymentUrl)throw new Error('PAYMENT_NOT_CONFIGURED');showNotice('Заказ создан. Открываем оплату ЮMoney…');if(!openPayment(paymentUrl))throw new Error('PAYMENT_OPEN_FAILED')}
    render();
-  }catch(e){console.error('[MAXIGRA SHOP] purchase failed:',e);showNotice(errorText(e));btn.disabled=false}
-  finally{pendingPurchases.delete(id)}
+  }catch(e){console.error('[MAXIGRA SHOP] purchase failed:',e);showNotice(errorText(e));btn.disabled=false}finally{pendingPurchases.delete(id)}
  }));
 }
 function showNotice(text){let el=document.getElementById('shop-notice');if(!el){el=document.createElement('div');el.id='shop-notice';el.className='shop-notice';document.getElementById('shop-content')?.prepend(el)}el.textContent=text;el.style.display='block';clearTimeout(el._timer);el._timer=setTimeout(()=>el.style.display='none',3500)}
