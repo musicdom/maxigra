@@ -6,7 +6,8 @@ export async function GET(request){
   try{
     const url=new URL(request.url);
     const mode=url.searchParams.get('mode')==='online'?'online':'offline';
-    const keys=await redis('KEYS',[`checkers:stats:${mode}:*`]);
+    const disabled=mode==='offline';
+    const keys=disabled?[]:await redis('KEYS',[`checkers:stats:${mode}:*`]);
     const rows=[];
     for(const key of (keys||[])){
       const raw=await redis('GET',[key]);
@@ -21,7 +22,7 @@ export async function GET(request){
     const startedAt=Number(await redis('GET',['checkers:season:startedAt'])||0);
     let endsAt=Number(await redis('GET',['checkers:season:endsAt'])||0);
     if(!endsAt&&startedAt){const end=new Date(startedAt);const day=end.getDate();end.setDate(1);end.setMonth(end.getMonth()+1);const lastDay=new Date(end.getFullYear(),end.getMonth()+1,0).getDate();end.setDate(Math.min(day,lastDay));endsAt=end.getTime();}
-    return reply({ok:true,mode,updatedAt:Date.now(),leaderboard,total:rows.length,season:{startedAt,endsAt}});
+    return reply({ok:true,mode,disabled,message:disabled?'Оффлайн-рейтинг временно отключён: проверка результатов против компьютера обновляется.':undefined,updatedAt:Date.now(),leaderboard,total:rows.length,season:{startedAt,endsAt}});
   }catch(error){return errorResponse(error)}
 }
 

@@ -103,6 +103,20 @@ export async function POST(request){
    }
    return reply({ok:true,userId:id,tickets,granted:action==='grant-ticket'?amount:0,removed:action==='revoke-ticket'?Math.min(current,amount):0});
   }
+  if(action==='reset-offline-stats'){
+   const key=`checkers:stats:offline:${id}`;
+   const raw=await redis('GET',[key]);
+   if(!raw)return reply({ok:true,userId:id,reset:false,previous:{games:0,wins:0,losses:0,draws:0}});
+   let stats;try{stats=JSON.parse(raw)}catch{return reply({ok:false,error:'OFFLINE_STATS_INVALID'},409)}
+   const archivedAt=Date.now();
+   const archiveKey=`checkers:quarantine:offline-stats:${id}:${archivedAt}`;
+   await redis('SET',[archiveKey,raw]);
+   const previous={games:Number(stats.games)||0,wins:Number(stats.wins)||0,losses:Number(stats.losses)||0,draws:Number(stats.draws)||0};
+   stats.games=0;stats.wins=0;stats.losses=0;stats.draws=0;stats.resultIds=[];
+   stats.updatedAt=archivedAt;stats.quarantinedAt=archivedAt;stats.quarantinedReason='unverified_client_submitted_results';
+   await redis('SET',[key,JSON.stringify(stats)]);
+   return reply({ok:true,userId:id,reset:true,previous,archivedAt});
+  }
   const state=await readInventory(id);
   if(action==='contact'){
    const users=await getUsers(),target=users.find(u=>String(u.id)===id);if(!target)return reply({ok:false,error:'USER_NOT_FOUND'},404);
