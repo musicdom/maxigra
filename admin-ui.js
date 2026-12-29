@@ -55,10 +55,11 @@ function renderDetail(){
  box.querySelectorAll('[data-board]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const own=(detail.shop?.owned||[]).includes(b.dataset.board);await api({action:own?'revoke':'grant',userId:selectedId,boardId:b.dataset.board});await loadDetail(selectedId);await load();notice(own?'Доступ к доске снят':'Доска выдана игроку')}catch(e){notice(e.message)}finally{b.disabled=false}});
  box.querySelector('[data-reset]')?.addEventListener('click',async b=>{if(!confirm('Убрать все дополнительные доски у игрока? «Оригинал» останется бесплатно.'))return;b.currentTarget.disabled=true;try{await api({action:'reset',userId:selectedId});await loadDetail(selectedId);await load();notice('Покупки очищены')}catch(e){notice(e.message)}finally{b.currentTarget.disabled=false}});
  q('admin-reset-offline-stats')?.addEventListener('click',async b=>{
+  const button=b.currentTarget;
   if(!confirm('Обнулить офлайн-статистику этого игрока? Исходные данные будут сохранены в архиве. Онлайн-статистика, покупки и профиль не изменятся.'))return;
-  b.currentTarget.disabled=true;
+  button.disabled=true;
   try{const result=await api({action:'reset-offline-stats',userId:selectedId});if(detail?.stats){detail.stats.offline={games:0,wins:0,losses:0,draws:0,updatedAt:result.archivedAt||Date.now()};}renderDetail();notice(result.reset?'Офлайн-статистика обнулена. Исходные данные сохранены в архиве.':'Офлайн-статистика уже пустая.')}
-  catch(e){notice(e.message);b.currentTarget.disabled=false}
+  catch(e){notice(e.message);button.disabled=false}
  });
  q('admin-contact-user')?.addEventListener('click',async b=>{b.currentTarget.disabled=true;try{await api({action:'contact',userId:selectedId});notice('Контакт игрока отправлен в MAX')}catch(e){notice(e.message)}finally{b.currentTarget.disabled=false}});
 }
