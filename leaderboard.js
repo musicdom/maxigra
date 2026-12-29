@@ -69,6 +69,11 @@ async function load(){
       fromSnapshot=true;
     }
     renderSeason(d.season||{});
+    if(d.disabled){
+      box.innerHTML='<div class="leader-empty">'+esc(d.message||'Оффлайн-рейтинг временно недоступен.')+'</div>';
+      const meBox=$('leaderboard-me');if(meBox)meBox.innerHTML='<div class="leader-me-label">ВАШ РЕЗУЛЬТАТ</div><div class="leader-me-main"><span>Оффлайн-результаты временно не учитываются.</span></div>';
+      return;
+    }
     const rows=d.leaderboard||[];
     const currentId=String(window.CheckersAuth?.user?.id||'');
     const me=d.me||rows.find(x=>currentId&&String(x.id)===currentId)||null;
