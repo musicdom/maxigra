@@ -6,7 +6,7 @@ export async function GET(request){
   try{
     const url=new URL(request.url);
     const mode=url.searchParams.get('mode')==='online'?'online':'offline';
-    const disabled=mode==='offline';
+    const disabled=false;
     const keys=disabled?[]:await redis('KEYS',[`checkers:stats:${mode}:*`]);
     const rows=[];
     for(const key of (keys||[])){
