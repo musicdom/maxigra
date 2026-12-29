@@ -36,7 +36,8 @@ export async function GET(request){
     const user=auth(request,url.searchParams.get('initData')||'');
     if(url.searchParams.get('leaderboard')==='1'){
       const mode=url.searchParams.get('mode')==='online'?'online':'offline';
-      const keys=await redis('KEYS',[`checkers:stats:${mode}:*`]);
+      const disabled=mode==='offline';
+      const keys=disabled?[]:await redis('KEYS',[`checkers:stats:${mode}:*`]);
       const rows=[];
       for(const key of (keys||[])){
         const raw=await redis('GET',[key]);if(!raw)continue;
@@ -51,7 +52,7 @@ export async function GET(request){
       const me=leaderboard.find(x=>x.id===String(user.id));
       const seasonStartedAt=Number(await redis('GET',['checkers:season:startedAt'])||0);
       let seasonEndsAt=0;if(seasonStartedAt){const end=new Date(seasonStartedAt);const day=end.getDate();end.setDate(1);end.setMonth(end.getMonth()+1);const lastDay=new Date(end.getFullYear(),end.getMonth()+1,0).getDate();end.setDate(Math.min(day,lastDay));seasonEndsAt=end.getTime();}
-      return reply({ok:true,leaderboard,me:me||null,total:rows.length,season:{startedAt:seasonStartedAt,endsAt:seasonEndsAt}});
+      return reply({ok:true,mode,disabled,message:disabled?'Оффлайн-рейтинг временно отключён: проверка результатов против компьютера обновляется.':undefined,leaderboard,me:me||null,total:rows.length,season:{startedAt:seasonStartedAt,endsAt:seasonEndsAt}});
     }
     const raw=await redis('GET',[statsKey(user.id)]);
     let stats=null;try{stats=raw?JSON.parse(raw):null}catch{}
@@ -93,7 +94,7 @@ export async function POST(request){
       await redis('SET',['checkers:season:endsAt',String(endsAt)]);
       return reply({ok:true,resetCount,startedAt,endsAt});
     }
-    if(payload?.action==='record_result')return reply({ok:true,stats:await recordResult(user,String(payload.resultId||''),String(payload.result||''),payload.mode==='online'?'online':'offline')});
+    if(payload?.action==='record_result')return reply({ok:false,error:'CLIENT_RESULTS_NOT_ACCEPTED'},410);
     const now=Date.now(),key=`checkers:user:${user.id}`;
     const existingRaw=await redis('GET',[key]);let existing=null;
     if(existingRaw){try{existing=JSON.parse(existingRaw)}catch{}}
