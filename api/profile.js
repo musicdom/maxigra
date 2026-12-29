@@ -8,26 +8,6 @@ function emptyStats(user){
   return { id:String(user.id), name:user.name||'Игрок', username:user.username||'', photo:user.photo||'', games:0, wins:0, losses:0, draws:0, updatedAt:Date.now() };
 }
 
-async function recordResult(user, resultId, result, mode='offline'){
-  if(!['win','loss','draw'].includes(result)) throw Object.assign(new Error('BAD_RESULT'),{status:400});
-  if(!resultId) throw Object.assign(new Error('RESULT_ID_REQUIRED'),{status:400});
-  const key=statsKey(user.id,mode);
-  const raw=await redis('GET',[key]);
-  let stats;
-  try{stats=raw?JSON.parse(raw):emptyStats(user)}catch{stats=emptyStats(user)}
-  stats.id=String(user.id);stats.name=user.name||stats.name||'Игрок';stats.username=user.username||stats.username||'';stats.photo=user.photo||stats.photo||'';
-  stats.resultIds=Array.isArray(stats.resultIds)?stats.resultIds.slice(-80):[];
-  if(stats.resultIds.includes(String(resultId)))return stats;
-  stats.games=Math.max(0,Number(stats.games)||0)+1;
-  if(result==='win')stats.wins=Math.max(0,Number(stats.wins)||0)+1;
-  if(result==='loss')stats.losses=Math.max(0,Number(stats.losses)||0)+1;
-  if(result==='draw')stats.draws=Math.max(0,Number(stats.draws)||0)+1;
-  stats.resultIds.push(String(resultId));
-  stats.updatedAt=Date.now();
-  await redis('SET',[key,JSON.stringify(stats)]);
-  return stats;
-}
-
 export async function OPTIONS(){return reply({ok:true});}
 
 export async function GET(request){
