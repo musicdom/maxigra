@@ -109,7 +109,7 @@ export async function POST(request){
    if(!raw)return reply({ok:true,userId:id,reset:false,previous:{games:0,wins:0,losses:0,draws:0}});
    let stats;try{stats=JSON.parse(raw)}catch{return reply({ok:false,error:'OFFLINE_STATS_INVALID'},409)}
    const archivedAt=Date.now();
-   const archiveKey=`checkers:stats:offline:quarantine:${id}:${archivedAt}`;
+   const archiveKey=`checkers:quarantine:offline-stats:${id}:${archivedAt}`;
    await redis('SET',[archiveKey,raw]);
    const previous={games:Number(stats.games)||0,wins:Number(stats.wins)||0,losses:Number(stats.losses)||0,draws:Number(stats.draws)||0};
    stats.games=0;stats.wins=0;stats.losses=0;stats.draws=0;stats.resultIds=[];
