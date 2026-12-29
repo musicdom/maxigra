@@ -54,12 +54,29 @@ function renderDetail(){
  q('admin-detail-close')?.addEventListener('click',()=>{view='list';selectedId='';detail=null;render()});
  box.querySelectorAll('[data-board]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const own=(detail.shop?.owned||[]).includes(b.dataset.board);await api({action:own?'revoke':'grant',userId:selectedId,boardId:b.dataset.board});await loadDetail(selectedId);await load();notice(own?'Доступ к доске снят':'Доска выдана игроку')}catch(e){notice(e.message)}finally{b.disabled=false}});
  box.querySelector('[data-reset]')?.addEventListener('click',async b=>{if(!confirm('Убрать все дополнительные доски у игрока? «Оригинал» останется бесплатно.'))return;b.currentTarget.disabled=true;try{await api({action:'reset',userId:selectedId});await loadDetail(selectedId);await load();notice('Покупки очищены')}catch(e){notice(e.message)}finally{b.currentTarget.disabled=false}});
- q('admin-reset-offline-stats')?.addEventListener('click',async b=>{
+ q('admin-reset-offline-stats')?.addEventListener('click',b=>{
   const button=b.currentTarget;
-  if(!confirm('Обнулить офлайн-статистику этого игрока? Исходные данные будут сохранены в архиве. Онлайн-статистика, покупки и профиль не изменятся.'))return;
-  button.disabled=true;
-  try{const result=await api({action:'reset-offline-stats',userId:selectedId});if(detail?.stats){detail.stats.offline={games:0,wins:0,losses:0,draws:0,updatedAt:result.archivedAt||Date.now()};}renderDetail();notice(result.reset?'Офлайн-статистика обнулена. Исходные данные сохранены в архиве.':'Офлайн-статистика уже пустая.')}
-  catch(e){notice(e.message);button.disabled=false}
+  if(q('admin-reset-offline-confirm')){q('admin-reset-offline-confirm').remove();button.textContent='Очистить офлайн-статистику';return;}
+  button.textContent='Отмена';
+  const panel=document.createElement('div');
+  panel.id='admin-reset-offline-confirm';
+  panel.className='admin-reset-confirm';
+  panel.setAttribute('role','group');
+  panel.innerHTML='<p>Обнулить офлайн-статистику этого игрока? Исходные данные будут сохранены в архиве. Онлайн-статистика, покупки и профиль не изменятся.</p><div class="admin-reset-confirm-actions"><button type="button" class="btn btn--primary" id="admin-reset-offline-yes">Да, обнулить</button><button type="button" class="btn btn--secondary" id="admin-reset-offline-no">Отмена</button></div>';
+  button.insertAdjacentElement('afterend',panel);
+  q('admin-reset-offline-no')?.addEventListener('click',()=>{panel.remove();button.textContent='Очистить офлайн-статистику'});
+  q('admin-reset-offline-yes')?.addEventListener('click',async()=>{
+   const confirmButton=q('admin-reset-offline-yes');
+   confirmButton.disabled=true;confirmButton.textContent='Обнуляем…';button.disabled=true;
+   try{
+    const result=await api({action:'reset-offline-stats',userId:selectedId});
+    if(detail?.stats)detail.stats.offline={games:0,wins:0,losses:0,draws:0,updatedAt:result.archivedAt||Date.now()};
+    renderDetail();
+    notice(result.reset?'Офлайн-статистика обнулена. Исходные данные сохранены в архиве.':'Офлайн-статистика уже пустая.');
+   }catch(e){
+    panel.remove();button.disabled=false;button.textContent='Очистить офлайн-статистику';notice(e.message);
+   }
+  });
  });
  q('admin-contact-user')?.addEventListener('click',async b=>{b.currentTarget.disabled=true;try{await api({action:'contact',userId:selectedId});notice('Контакт игрока отправлен в MAX')}catch(e){notice(e.message)}finally{b.currentTarget.disabled=false}});
 }
