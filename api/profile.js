@@ -63,6 +63,8 @@ function search(board,side,depth,alpha,beta,chain=null) {
   return best;
 }
 function computerTurn(s) {
+  const level=Math.min(4,Math.max(1,Number(s.aiLevel)||1));
+  const depth=level>=4?5:level===3?4:level===2?3:2;
   let guard=0;
   while(s.status==='playing'&&s.turn===2&&guard++<80) {
     const moves=legalMoves(s,2);
@@ -72,7 +74,7 @@ function computerTurn(s) {
       const b=applyMove(s.board,item.from,item.move);
       const follow=item.move.cap?captures(b,item.move.r,item.move.c):[];
       const chain=follow.length?{side:2,r:item.move.r,c:item.move.c}:null;
-      const score=search(b,chain?2:1,3,-Infinity,Infinity,chain);
+      const score=search(b,chain?2:1,depth-1,-Infinity,Infinity,chain);
       if(score>best){best=score;chosen=item;}
     }
     advance(s,chosen.from,chosen.move);
@@ -107,7 +109,7 @@ async function handleOffline(user,data) {
       const activeId=await redis('GET',[activeFor(user.id)]);
       if(activeId){const activeRaw=await redis('GET',[keyFor(activeId)]);if(activeRaw){try{const activeGame=JSON.parse(activeRaw);if(activeGame.status==='playing')return reply({ok:true,game:publicState(activeGame),resumed:true})}catch{}}}
       const id=crypto.randomUUID(), now=Date.now();
-      const s={id,userId:String(user.id),board:initialBoard(),turn:1,chain:null,halfMoves:0,reps:{},status:'playing',winner:null,lastMove:null,createdAt:now,updatedAt:now,statsRecorded:false};
+      const s={id,userId:String(user.id),board:initialBoard(),turn:1,chain:null,halfMoves:0,reps:{},status:'playing',winner:null,lastMove:null,aiLevel:Math.min(4,Math.max(1,Number(data.aiLevel)||1)),createdAt:now,updatedAt:now,statsRecorded:false};
       s.reps[stateKey(s)]=1;
       await redis('SET',[keyFor(id),JSON.stringify(s),'EX','7200']);
       await redis('SET',[activeFor(user.id),id,'EX','7200']);
