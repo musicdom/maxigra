@@ -2,7 +2,7 @@
 'use strict';
 const E=window.CheckersEngine;if(!E)return;
 const {W,B,K,color,isKing,copy,pieces,key,applyMove,captures,simpleMoves,hasCapture,legalFor,allMoves,minimax}=E,$=id=>document.getElementById(id);
-let boardState=[],turn=W,selected=null,chain=null,gameOver=false,thinking=false,history=[],lastMove=null,halfMoves=0,repetitions=new Map(),aiTimer=null,hintTimer=null,stickerTimer=null,stickerNode=null;
+let boardState=[],turn=W,selected=null,chain=null,gameOver=false,thinking=false,history=[],lastMove=null,halfMoves=0,repetitions=new Map(),aiTimer=null,hintTimer=null,stickerTimer=null,stickerNode=null,serverGameId='',requestBusy=false;
 const board=$('board'),turnEl=$('turn-indicator'),whiteEl=$('white-score'),blackEl=$('black-score'),infoEl=$('capture-info'),thinkingEl=$('thinking');
 const STICKER_BASE='assets/Стикеры/';
 function showSticker(file,aiCapture=false,hold=false){
@@ -61,25 +61,52 @@ function sound(type){if(localStorage.getItem('checkers-sound')==='off')return;tr
 function record(){const k=key(boardState,turn);repetitions.set(k,(repetitions.get(k)||0)+1)}
 function aiMove(){if(gameOver)return;const legal=allMoves(B,boardState);if(!legal.length){finish('Белые');return}const level=Number(window.CheckersShop?.state?.ai||1);const depth=level>=4?5:level===3?4:level===2?3:2;thinking=true;update();showSticker('Думаю.png');clearTimeout(aiTimer);aiTimer=setTimeout(()=>{if(gameOver)return;let best=legal[0],bestScore=-Infinity;for(const m of legal){const v=minimax(m.board,W,depth-1,-Infinity,Infinity);if(v>bestScore){bestScore=v;best=m}}history.push(snapshot());const sequence=best.sequence||[best.move];const isCaptureSeries=sequence.filter(x=>x.cap).length>1;let step=0,seriesStickerShown=false;const playStep=()=>{if(gameOver)return;const m=sequence[step];const from=step===0?best.from:{r:best.sequence[step-1].r,c:best.sequence[step-1].c};const wasKing=isKing(boardState[from.r][from.c]);boardState=applyMove(boardState,from,m);const becameKing=!wasKing&&isKing(boardState[m.r][m.c]);lastMove={from,to:{r:m.r,c:m.c}};halfMoves=m.cap?0:halfMoves+1;sound(m.cap?'capture':'move');if(becameKing)showSticker('Я дамка.png',true);else if(m.cap){if(isCaptureSeries){if(!seriesStickerShown){showSticker('Попался.png',true,true);seriesStickerShown=true}if(step===sequence.length-1)showSticker('Попался.png',true,false)}else showSticker('Ой.png',true)}render();update();step++;if(step<sequence.length){aiTimer=setTimeout(playStep,m.cap?1000:850);return}turn=W;record();thinking=false;render();update();checkEnd()};playStep()},level>=4?1250:level===3?1100:level===2?950:850)}
 function checkEnd(){if(gameOver)return;if(!allMoves(turn,boardState).length){finish(turn===W?'Чёрные':'Белые');return}if(repetitions.get(key(boardState,turn))>=3||halfMoves>=100)finish('Ничья')}
-async function recordServerResult(result){
-  try{
-    const init=window.WebApp?.initData||'';
-    if(!init)return;
-    const type=result==='Белые'?'win':result==='Чёрные'?'loss':'draw';
-    const resultId='local-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
-    await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'record_result',result:type,resultId,mode:'offline'})});
-  }catch{}
-}
-function finish(result){if(gameOver)return;gameOver=true;thinking=false;clearTimeout(aiTimer);if(window.CheckersShop){const s=window.CheckersShop.state;if(result==='Белые')s.wins=(s.wins||0)+1;else if(result==='Чёрные')s.losses=(s.losses||0)+1;else s.draws=(s.draws||0)+1;window.CheckersShop.save()} recordServerResult(result);sound(result==='Ничья'?'draw':'win');update();setTimeout(()=>resultModal(result),120)}
+function finish(result){if(gameOver)return;gameOver=true;thinking=false;clearTimeout(aiTimer);sound(result==='Ничья'?'draw':'win');update();setTimeout(()=>resultModal(result),120)}
 function resultModal(result){let box=$('game-result');if(!box){box=document.createElement('div');box.id='game-result';box.className='game-result';document.body.appendChild(box)}const win=result==='Белые',draw=result==='Ничья',title=draw?'Ничья':win?'Победа':'Поражение',icon=draw?'🤝':win?'🏆':'♟',accent=draw?'draw':win?'win':'loss',whiteCount=pieces(W,boardState).length,blackCount=pieces(B,boardState).length;box.className='game-result show result-'+accent;box.innerHTML='<div class="result-card"><div class="result-icon">'+icon+'</div><div class="result-kicker">ПАРТИЯ ЗАВЕРШЕНА</div><div class="result-title">'+title+'</div><div class="result-sub">'+(draw?'Обе стороны сыграли вничью':win?'Вы одержали победу над компьютером':'Компьютер одержал победу')+'</div><div class="result-score"><div><b>'+whiteCount+'</b><span>ВАШИ ШАШКИ</span></div><i>:</i><div><b>'+blackCount+'</b><span>КОМПЬЮТЕР</span></div></div><div class="result-actions"><button class="btn btn--primary" id="result-new">Новая партия</button><button class="btn btn--secondary" id="result-menu">В меню</button></div></div>';$('result-new').onclick=()=>{box.classList.remove('show');startGame()};$('result-menu').onclick=()=>{box.classList.remove('show');stopGame();showScreen('menu-screen')}}
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id)?.classList.add('active')}
 function stopGame(){clearTimeout(aiTimer);clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible');thinking=false;selected=chain=null}
-function startGame(){clearTimeout(stickerTimer);if(stickerNode)stickerNode.classList.remove('is-visible');showScreen('game-screen');boardState=Array.from({length:8},()=>Array(8).fill(0));for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2){if(r<3)boardState[r][c]=B;else if(r>4)boardState[r][c]=W}turn=W;selected=chain=null;gameOver=false;thinking=false;history=[];lastMove=null;halfMoves=0;repetitions=new Map([[key(boardState,turn),1]]);render();update();sound('start')}
-function choose(r,c){if(window.CheckersOnline?.active)return;if(gameOver||thinking||turn!==W)return;const p=boardState[r][c];if(selected){const m=legalFor(W,selected.r,selected.c,boardState,!!chain).find(x=>x.r===r&&x.c===c);if(m){history.push(snapshot());const from={...selected},wasCapture=!!m.cap;boardState=applyMove(boardState,selected,m);lastMove={from,to:{r,c}};halfMoves=wasCapture?0:halfMoves+1;sound(wasCapture?'capture':'move');const canContinueCapture=wasCapture&&captures(r,c,boardState).length>0;if(canContinueCapture){selected={r,c};chain={r,c};render();update();return}selected=chain=null;turn=B;record();render();update();checkEnd();if(!gameOver)aiMove();return}if(!chain&&p&&color(p)===W){selected={r,c};render()}return}if(p&&color(p)===W&&(!hasCapture(W,boardState)||captures(r,c,boardState).length)){selected={r,c};render()}}
+async function startGame(){
+ clearTimeout(stickerTimer);if(stickerNode)stickerNode.classList.remove('is-visible');
+ const init=window.WebApp?.initData||'';if(!init){showToast('Откройте игру через MAX, чтобы начать защищённую партию');return}
+ requestBusy=true;showScreen('game-screen');thinking=true;update();
+ try{
+  const response=await fetch(window.maxigraApiUrl('/api/offline-game'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'start'})});
+  const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'GAME_START_FAILED');
+  serverGameId=data.game.id;applyServerGame(data.game);sound('start');
+ }catch(error){showToast('Не удалось начать партию. Попробуйте ещё раз.');showScreen('menu-screen')}
+ finally{requestBusy=false;thinking=false;update()}
+}
+function applyServerGame(game){
+ boardState=game.board.map(row=>row.slice());turn=Number(game.turn||1);chain=game.chain||null;selected=chain?{r:chain.r,c:chain.c}:null;
+ halfMoves=Number(game.halfMoves||0);lastMove=game.lastMove||null;gameOver=game.status==='finished';thinking=false;render();update();
+ if(gameOver){const result=game.winner==='draw'?'Ничья':Number(game.winner)===1?'Белые':'Чёрные';finish(result)}
+}
+async function sendOfflineMove(from,to){
+ if(requestBusy||gameOver||!serverGameId)return;
+ const init=window.WebApp?.initData||'';if(!init){showToast('Сессия MAX не найдена');return}
+ requestBusy=true;thinking=true;update();
+ try{
+  const response=await fetch(window.maxigraApiUrl('/api/offline-game'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'move',gameId:serverGameId,from,to})});
+  const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'MOVE_REJECTED');
+  applyServerGame(data.game);sound('move');
+ }catch(error){showToast(error.message==='ILLEGAL_MOVE'?'Недопустимый ход.': 'Не удалось проверить ход. Повторите попытку.')}
+ finally{requestBusy=false;thinking=false;update()}
+}
+function choose(r,c){
+ if(window.CheckersOnline?.active||requestBusy)return;
+ if(gameOver||thinking||turn!==W)return;
+ const p=boardState[r][c];
+ if(selected){
+  const m=legalFor(W,selected.r,selected.c,boardState,!!chain).find(x=>x.r===r&&x.c===c);
+  if(m){const from={...selected};selected=null;sendOfflineMove(from,{r,c});return}
+  if(!chain&&p&&color(p)===W){selected={r,c};render()}return;
+ }
+ if(p&&color(p)===W&&(!hasCapture(W,boardState)||captures(r,c,boardState).length)){selected={r,c};render()}
+}
 function hint(){if(gameOver||thinking||turn!==W)return;const s=window.CheckersShop?.state;if(s&&Number(s.hints||0)<=0){showToast('Подсказки закончились');return}const m=allMoves(W,boardState)[0];if(!m)return;if(s){s.hints--;window.CheckersShop.save()}selected=m.from;render();const target=board.querySelector('.cell[data-r="'+m.move.r+'"][data-c="'+m.move.c+'"]');if(target)target.classList.add('hint');clearTimeout(hintTimer);hintTimer=setTimeout(render,1800);update();sound('hint')}
 function showToast(text){let t=$('checkers-toast');if(!t){t=document.createElement('div');t.id='checkers-toast';t.className='checkers-toast';document.body.appendChild(t)}t.textContent=text;t.style.display='block';clearTimeout(t._timer);t._timer=setTimeout(()=>t.style.display='none',1800)}
-function resign(){if(gameOver||thinking)return;if(window.confirm('Сдаться и завершить партию?'))finish('Чёрные')}
-window.CheckersOffline={resign:()=>finish('Чёрные')};
+async function resign(){if(gameOver||thinking||requestBusy||!serverGameId)return;if(!window.confirm('Сдаться и завершить партию?'))return;const init=window.WebApp?.initData||'';if(!init)return;requestBusy=true;try{const response=await fetch(window.maxigraApiUrl('/api/offline-game'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'resign',gameId:serverGameId})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'RESIGN_FAILED');applyServerGame(data.game)}catch{showToast('Не удалось завершить партию.')}finally{requestBusy=false}}
+window.CheckersOffline={resign};
 function toggleSound(){const off=localStorage.getItem('checkers-sound')==='off';localStorage.setItem('checkers-sound',off?'on':'off');update()}
 function addControls(){const footer=document.querySelector('.bottom-controls');if(!footer)return;const soundButton=$('sound-btn')||$('sound-toggle');if(soundButton){soundButton.onclick=toggleSound;soundButton.setAttribute('aria-label','Звук')}const resignButton=$('resign-btn');if(resignButton)resignButton.onclick=resign}
 if(board)board.addEventListener('click',e=>{const cell=e.target.closest('.cell');if(cell)choose(Number(cell.dataset.r),Number(cell.dataset.c))});
