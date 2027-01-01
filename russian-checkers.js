@@ -78,8 +78,8 @@ async function startGame(){
 }
 function applyServerGame(game){
  boardState=game.board.map(row=>row.slice());turn=Number(game.turn||1);chain=game.chain||null;selected=chain?{r:chain.r,c:chain.c}:null;
- halfMoves=Number(game.halfMoves||0);lastMove=game.lastMove||null;gameOver=game.status==='finished';thinking=false;render();update();
- if(gameOver){const result=game.winner==='draw'?'Ничья':Number(game.winner)===1?'Белые':'Чёрные';finish(result)}
+ halfMoves=Number(game.halfMoves||0);lastMove=game.lastMove||null;gameOver=false;thinking=false;render();update();
+ if(game.status==='finished'){const result=game.winner==='draw'?'Ничья':Number(game.winner)===1?'Белые':'Чёрные';finish(result)}
 }
 async function sendOfflineMove(from,to){
  if(requestBusy||gameOver||!serverGameId)return;
