@@ -67,13 +67,17 @@ function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classL
 function stopGame(){clearTimeout(aiTimer);clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible');thinking=false;selected=chain=null}
 async function startGame(){
  clearTimeout(stickerTimer);if(stickerNode)stickerNode.classList.remove('is-visible');
- const init=window.WebApp?.initData||'';if(!init){showToast('Откройте игру через MAX, чтобы начать защищённую партию');return}
- requestBusy=true;showScreen('game-screen');thinking=true;update();
+ if(requestBusy)return;requestBusy=true;
  try{
+  await window.CheckersShop?.sync?.();
+  applyTheme();
+  const init=window.WebApp?.initData||window.CheckersShop?.getInitData?.()||'';
+  if(!init)throw new Error('MAX_INIT_DATA_REQUIRED');
+  showScreen('game-screen');thinking=true;update();
   const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start',aiLevel:Number(window.CheckersShop?.state?.ai||1)})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'GAME_START_FAILED');
   serverGameId=data.game.id;applyServerGame(data.game);sound('start');
- }catch(error){showToast('Не удалось начать партию. Попробуйте ещё раз.');showScreen('menu-screen')}
+ }catch(error){showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Откройте игру через MAX.':'Не удалось загрузить профиль и начать партию. Попробуйте ещё раз.');showScreen('menu-screen')}
  finally{requestBusy=false;thinking=false;update()}
 }
 function applyServerGame(game){
@@ -106,11 +110,12 @@ function choose(r,c){
 function hint(){if(gameOver||thinking||turn!==W)return;const s=window.CheckersShop?.state;if(s&&Number(s.hints||0)<=0){showToast('Подсказки закончились');return}const m=allMoves(W,boardState)[0];if(!m)return;if(s){s.hints--;window.CheckersShop.save()}selected=m.from;render();const target=board.querySelector('.cell[data-r="'+m.move.r+'"][data-c="'+m.move.c+'"]');if(target)target.classList.add('hint');clearTimeout(hintTimer);hintTimer=setTimeout(render,1800);update();sound('hint')}
 function showToast(text){let t=$('checkers-toast');if(!t){t=document.createElement('div');t.id='checkers-toast';t.className='checkers-toast';document.body.appendChild(t)}t.textContent=text;t.style.display='block';clearTimeout(t._timer);t._timer=setTimeout(()=>t.style.display='none',1800)}
 async function resign(){if(gameOver||thinking||requestBusy||!serverGameId)return;if(!window.confirm('Сдаться и завершить партию?'))return;const init=window.WebApp?.initData||'';if(!init)return;requestBusy=true;try{const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_resign',gameId:serverGameId})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'RESIGN_FAILED');applyServerGame(data.game)}catch{showToast('Не удалось завершить партию.')}finally{requestBusy=false}}
-window.CheckersOffline={resign};
+window.CheckersOffline={resign,leave:()=>{stopGame();showScreen('menu-screen')}};
 function toggleSound(){const off=localStorage.getItem('checkers-sound')==='off';localStorage.setItem('checkers-sound',off?'on':'off');update()}
 function addControls(){const footer=document.querySelector('.bottom-controls');if(!footer)return;const soundButton=$('sound-btn')||$('sound-toggle');if(soundButton){soundButton.onclick=toggleSound;soundButton.setAttribute('aria-label','Звук')}const resignButton=$('resign-btn');if(resignButton)resignButton.onclick=resign}
 if(board)board.addEventListener('click',e=>{const cell=e.target.closest('.cell');if(cell)choose(Number(cell.dataset.r),Number(cell.dataset.c))});
 $('play-btn').onclick=startGame;$('rules-play').onclick=startGame;$('rules-back').onclick=()=>showScreen('menu-screen');$('back-btn').onclick=()=>{stopGame();showScreen('menu-screen')};$('new-game-btn').onclick=startGame;$('hint-btn').onclick=hint;
 try{window.WebApp?.ready?.();window.WebApp?.expand?.()}catch(e){}
 addControls();
+window.addEventListener('shop-state-ready',applyTheme);
 })();
