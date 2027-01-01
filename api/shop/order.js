@@ -6,6 +6,7 @@ const CATALOG = {
   board_svo: { price: 299 },
   board_max: { price: 299 },
   board_orbita: { price: 299 },
+  board_5254: { price: 1500 },
   board_original: { price: 0 },
   master: { price: 149 },
   hints: { price: 99 },
