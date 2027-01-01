@@ -10,7 +10,7 @@ const lockKey = id => `checkers:shop:payment-lock:${id}`;
 const grantKey = id => `checkers:shop:grant:${id}`;
 const ticketCountKey = id => `checkers:tournament:prize-battle:tickets:${id}`;
 const notifyLockKey = id => `checkers:shop:notify-lock:${id}`;
-const ITEM_TITLES = { board_90s: 'СВО', board_svo: '90-е', board_max: 'MAX', board_orbita: 'ОРБИТА', board_original: 'Оригинал', master: 'Гроссмейстер', hints: '50 подсказок', starter_pack: 'Набор новичка', tournament_ticket: 'Билет на турнир «Битва за призы»' };
+const ITEM_TITLES = { board_90s: 'СВО', board_svo: '90-е', board_max: 'MAX', board_orbita: 'ОРБИТА', board_5254: 'Новогодняя', board_original: 'Оригинал', master: 'Гроссмейстер', hints: '50 подсказок', starter_pack: 'Набор новичка', tournament_ticket: 'Билет на турнир «Битва за призы»' };
 
 async function notifyPaid(order) {
   if (order.notificationSentAt) return order;
