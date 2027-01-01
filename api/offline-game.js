@@ -78,6 +78,9 @@ function computerTurn(s) {
 }
 async function recordStats(user,s,result) {
   if(s.statsRecorded)return;
+  const lock='checkers:offline:stats-lock:'+user.id,token=crypto.randomUUID();
+  if(await redis('SET',[lock,token,'NX','EX','8'])!=='OK')throw Object.assign(new Error('STATS_BUSY'),{status:409});
+  try {
   const key=statsFor(user.id),raw=await redis('GET',[key]);
   let stats={id:String(user.id),name:user.name||'Игрок',username:user.username||'',photo:user.photo||'',games:0,wins:0,losses:0,draws:0};
   if(raw)try{stats={...stats,...JSON.parse(raw)}}catch{}
@@ -86,6 +89,7 @@ async function recordStats(user,s,result) {
   stats.name=user.name||stats.name;stats.username=user.username||stats.username;stats.photo=user.photo||stats.photo;stats.updatedAt=Date.now();
   await redis('SET',[key,JSON.stringify(stats)]);
   s.statsRecorded=true;
+  } finally {try{await redis('EVAL',["if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,lock,token])}catch{}}
 }
 export async function OPTIONS(){return reply({ok:true});}
 export async function POST(request) {
@@ -93,6 +97,12 @@ export async function POST(request) {
   try {
     const user=auth(request), data=await body(request), action=String(data.action||'');
     if(action==='start') {
+      const rateKey='checkers:offline:start-rate:'+user.id;
+      const attempts=Number(await redis('INCR',[rateKey])||0);
+      if(attempts===1)await redis('EXPIRE',[rateKey,60]);
+      if(attempts>8)return reply({ok:false,error:'START_RATE_LIMIT'},429);
+      const activeId=await redis('GET',[activeFor(user.id)]);
+      if(activeId){const activeRaw=await redis('GET',[keyFor(activeId)]);if(activeRaw){try{if(JSON.parse(activeRaw).status==='playing')return reply({ok:false,error:'GAME_ALREADY_ACTIVE'},409)}catch{}}}
       const id=crypto.randomUUID(), now=Date.now();
       const s={id,userId:String(user.id),board:initialBoard(),turn:1,chain:null,halfMoves:0,reps:{},status:'playing',winner:null,lastMove:null,createdAt:now,updatedAt:now,statsRecorded:false};
       s.reps[stateKey(s)]=1;
