@@ -22,6 +22,7 @@ function applyTheme(){
  board.dataset.pieces=s.selectedPieces||'default';
 }
 function render(){
+ if(!board)throw new Error('GAME_BOARD_ELEMENT_MISSING');
  applyTheme();
  board.innerHTML='';
  const possible=selected?legalFor(turn,selected.r,selected.c,boardState,!!chain):[];
@@ -36,8 +37,8 @@ function render(){
  }
 }
 function update(){
- whiteEl.textContent=pieces(W,boardState).length;blackEl.textContent=pieces(B,boardState).length;
- turnEl.textContent=turn===W?'Белые':'Компьютер';
+ if(whiteEl)whiteEl.textContent=pieces(W,boardState).length;if(blackEl)blackEl.textContent=pieces(B,boardState).length;
+ if(turnEl)turnEl.textContent=turn===W?'Белые':'Компьютер';
  const turnBox=turnEl?.closest('.turn-box');
  if(turnBox){
   const yourTurn=turn===W&&!thinking&&!gameOver;
@@ -49,10 +50,8 @@ function update(){
   if(next!==prev){turnBox.dataset.state=next;turnBox.classList.remove('turn-arrived');void turnBox.offsetWidth;if(next!=='idle')turnBox.classList.add('turn-arrived')}
  }
  const mandatory=!chain&&hasCapture(turn,boardState),captureState=chain?'chain':mandatory?'mandatory':'';
- infoEl.className='player-label capture-info'+(captureState?' capture-info--'+captureState:'');
- infoEl.textContent=chain?'Продолжайте взятие':mandatory?'Взятие обязательно':'';
- thinkingEl.className='player-label thinking-indicator';
- thinkingEl.textContent=thinking?'Компьютер думает':'';
+ if(infoEl){infoEl.className='player-label capture-info'+(captureState?' capture-info--'+captureState:'');infoEl.textContent=chain?'Продолжайте взятие':mandatory?'Взятие обязательно':'';}
+ if(thinkingEl){thinkingEl.className='player-label thinking-indicator';thinkingEl.textContent=thinking?'Компьютер думает':'';}
  const mc=$('move-count');if(mc)mc.textContent=Math.floor(halfMoves/2)+1;const h=$('shop-hints');if(h&&window.CheckersShop)h.textContent=window.CheckersShop.state.hints||0;const soundEl=$('sound-toggle');if(soundEl)soundEl.textContent=localStorage.getItem('checkers-sound')==='off'?'🔇':'🔊'
 }
 function snapshot(){return{b:copy(boardState),turn,last:lastMove?JSON.parse(JSON.stringify(lastMove)):null,half:halfMoves,reps:Array.from(repetitions.entries())}}
@@ -66,24 +65,31 @@ function resultModal(result){let box=$('game-result');if(!box){box=document.crea
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id)?.classList.add('active')}
 function stopGame(){clearTimeout(aiTimer);clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible');thinking=false;selected=chain=null}
 async function startGame(){
+ let phase='prepare';
  clearTimeout(stickerTimer);if(stickerNode)stickerNode.classList.remove('is-visible');
  if(requestBusy)return;requestBusy=true;
  try{
+  phase='read-auth';
   const init=window.CheckersShop?.getInitData?.()||window.WebApp?.initData||'';
   if(!init)throw new Error('MAX_INIT_DATA_REQUIRED');
+  phase='sync-shop';
   try{await window.CheckersShop?.sync?.()}catch(syncError){console.warn('Shop state sync failed before offline start:',syncError)}
+  phase='prepare-board';
   applyTheme();
   showScreen('game-screen');thinking=true;update();
   const request={method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start',aiLevel:Number(window.CheckersShop?.state?.ai||1),initData:init}),cache:'no-store'};
+  phase='request-server';
   const response=window.maxigraFetch?await window.maxigraFetch('/api/profile',request):await fetch(window.maxigraApiUrl('/api/profile'),request);
+  phase='parse-server-response';
   const data=await response.json().catch(()=>({ok:false,error:'BAD_RESPONSE'}));
   if(!response.ok||!data?.ok)throw new Error(data?.error||('HTTP_'+response.status));
   const game=data?.game;
   if(!game||typeof game!=='object')throw new Error('INVALID_GAME_RESPONSE: сервер подтвердил запуск, но не вернул объект партии');
   if(!Array.isArray(game.board)||game.board.length!==8||!game.board.every(row=>Array.isArray(row)&&row.length===8))throw new Error('INVALID_GAME_BOARD: сервер вернул некорректную игровую доску');
   if(!game.id)throw new Error('INVALID_GAME_ID: в ответе сервера отсутствует номер партии');
+  phase='render-server-game';
   serverGameId=String(game.id);applyServerGame(game);sound('start');
- }catch(error){console.error('Offline game start failed:',error);showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Не получены данные авторизации MAX.':'Не удалось начать партию: '+(error.message||'ошибка сервера'));showScreen('menu-screen')}
+ }catch(error){console.error('Offline game start failed at '+phase+':',error,error?.stack);showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Не получены данные авторизации MAX.':'Не удалось начать партию ('+phase+'): '+(error.message||String(error)||'ошибка сервера'));showScreen('menu-screen')}
  finally{requestBusy=false;thinking=false;update()}
 }
 function applyServerGame(game){
