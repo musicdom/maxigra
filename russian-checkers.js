@@ -70,7 +70,7 @@ async function startGame(){
  const init=window.WebApp?.initData||'';if(!init){showToast('Откройте игру через MAX, чтобы начать защищённую партию');return}
  requestBusy=true;showScreen('game-screen');thinking=true;update();
  try{
-  const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start'})});
+  const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start',aiLevel:Number(window.CheckersShop?.state?.ai||1)})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'GAME_START_FAILED');
   serverGameId=data.game.id;applyServerGame(data.game);sound('start');
  }catch(error){showToast('Не удалось начать партию. Попробуйте ещё раз.');showScreen('menu-screen')}
