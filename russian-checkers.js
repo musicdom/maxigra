@@ -77,8 +77,12 @@ async function startGame(){
   const request={method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start',aiLevel:Number(window.CheckersShop?.state?.ai||1),initData:init}),cache:'no-store'};
   const response=window.maxigraFetch?await window.maxigraFetch('/api/profile',request):await fetch(window.maxigraApiUrl('/api/profile'),request);
   const data=await response.json().catch(()=>({ok:false,error:'BAD_RESPONSE'}));
-  if(!response.ok||!data.ok)throw new Error(data.error||('HTTP_'+response.status));
-  serverGameId=data.game.id;applyServerGame(data.game);sound('start');
+  if(!response.ok||!data?.ok)throw new Error(data?.error||('HTTP_'+response.status));
+  const game=data?.game;
+  if(!game||typeof game!=='object')throw new Error('INVALID_GAME_RESPONSE: сервер подтвердил запуск, но не вернул объект партии');
+  if(!Array.isArray(game.board)||game.board.length!==8||!game.board.every(row=>Array.isArray(row)&&row.length===8))throw new Error('INVALID_GAME_BOARD: сервер вернул некорректную игровую доску');
+  if(!game.id)throw new Error('INVALID_GAME_ID: в ответе сервера отсутствует номер партии');
+  serverGameId=String(game.id);applyServerGame(game);sound('start');
  }catch(error){console.error('Offline game start failed:',error);showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Не получены данные авторизации MAX.':'Не удалось начать партию: '+(error.message||'ошибка сервера'));showScreen('menu-screen')}
  finally{requestBusy=false;thinking=false;update()}
 }
