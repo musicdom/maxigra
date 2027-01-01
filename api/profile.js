@@ -32,7 +32,7 @@ function evaluate(board) {
   return score;
 }
 function advance(s,from,move) {
-  const side=s.turn, wasKing=king(s.board[from.r][from.c]);
+  const side=s.turn;
   s.board=applyMove(s.board,from,move);
   s.lastMove={from,to:{r:move.r,c:move.c},cap:move.cap||null};
   s.halfMoves=move.cap?0:s.halfMoves+1;
@@ -105,7 +105,7 @@ async function handleOffline(user,data) {
       if(attempts===1)await redis('EXPIRE',[rateKey,60]);
       if(attempts>8)return reply({ok:false,error:'START_RATE_LIMIT'},429);
       const activeId=await redis('GET',[activeFor(user.id)]);
-      if(activeId){const activeRaw=await redis('GET',[keyFor(activeId)]);if(activeRaw){try{if(JSON.parse(activeRaw).status==='playing')return reply({ok:false,error:'GAME_ALREADY_ACTIVE'},409)}catch{}}}
+      if(activeId){const activeRaw=await redis('GET',[keyFor(activeId)]);if(activeRaw){try{const activeGame=JSON.parse(activeRaw);if(activeGame.status==='playing')return reply({ok:true,game:publicState(activeGame),resumed:true})}catch{}}}
       const id=crypto.randomUUID(), now=Date.now();
       const s={id,userId:String(user.id),board:initialBoard(),turn:1,chain:null,halfMoves:0,reps:{},status:'playing',winner:null,lastMove:null,createdAt:now,updatedAt:now,statsRecorded:false};
       s.reps[stateKey(s)]=1;
