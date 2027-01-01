@@ -69,15 +69,17 @@ async function startGame(){
  clearTimeout(stickerTimer);if(stickerNode)stickerNode.classList.remove('is-visible');
  if(requestBusy)return;requestBusy=true;
  try{
-  await window.CheckersShop?.sync?.();
-  applyTheme();
-  const init=window.WebApp?.initData||window.CheckersShop?.getInitData?.()||'';
+  const init=window.CheckersShop?.getInitData?.()||window.WebApp?.initData||'';
   if(!init)throw new Error('MAX_INIT_DATA_REQUIRED');
+  try{await window.CheckersShop?.sync?.()}catch(syncError){console.warn('Shop state sync failed before offline start:',syncError)}
+  applyTheme();
   showScreen('game-screen');thinking=true;update();
-  const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start',aiLevel:Number(window.CheckersShop?.state?.ai||1)})});
-  const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'GAME_START_FAILED');
+  const request={method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_start',aiLevel:Number(window.CheckersShop?.state?.ai||1),initData:init}),cache:'no-store'};
+  const response=window.maxigraFetch?await window.maxigraFetch('/api/profile',request):await fetch(window.maxigraApiUrl('/api/profile'),request);
+  const data=await response.json().catch(()=>({ok:false,error:'BAD_RESPONSE'}));
+  if(!response.ok||!data.ok)throw new Error(data.error||('HTTP_'+response.status));
   serverGameId=data.game.id;applyServerGame(data.game);sound('start');
- }catch(error){showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Откройте игру через MAX.':'Не удалось загрузить профиль и начать партию. Попробуйте ещё раз.');showScreen('menu-screen')}
+ }catch(error){console.error('Offline game start failed:',error);showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Не получены данные авторизации MAX.':'Не удалось начать партию: '+(error.message||'ошибка сервера'));showScreen('menu-screen')}
  finally{requestBusy=false;thinking=false;update()}
 }
 function applyServerGame(game){
@@ -90,7 +92,7 @@ async function sendOfflineMove(from,to){
  const init=window.WebApp?.initData||'';if(!init){showToast('Сессия MAX не найдена');return}
  requestBusy=true;thinking=true;update();
  try{
-  const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_move',gameId:serverGameId,from,to})});
+  const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_move',gameId:serverGameId,from,to,initData:init})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'MOVE_REJECTED');
   applyServerGame(data.game);sound('move');
  }catch(error){showToast(error.message==='ILLEGAL_MOVE'?'Недопустимый ход.': 'Не удалось проверить ход. Повторите попытку.')}
@@ -109,7 +111,7 @@ function choose(r,c){
 }
 function hint(){if(gameOver||thinking||turn!==W)return;const s=window.CheckersShop?.state;if(s&&Number(s.hints||0)<=0){showToast('Подсказки закончились');return}const m=allMoves(W,boardState)[0];if(!m)return;if(s){s.hints--;window.CheckersShop.save()}selected=m.from;render();const target=board.querySelector('.cell[data-r="'+m.move.r+'"][data-c="'+m.move.c+'"]');if(target)target.classList.add('hint');clearTimeout(hintTimer);hintTimer=setTimeout(render,1800);update();sound('hint')}
 function showToast(text){let t=$('checkers-toast');if(!t){t=document.createElement('div');t.id='checkers-toast';t.className='checkers-toast';document.body.appendChild(t)}t.textContent=text;t.style.display='block';clearTimeout(t._timer);t._timer=setTimeout(()=>t.style.display='none',1800)}
-async function resign(){if(gameOver||thinking||requestBusy||!serverGameId)return;if(!window.confirm('Сдаться и завершить партию?'))return;const init=window.WebApp?.initData||'';if(!init)return;requestBusy=true;try{const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_resign',gameId:serverGameId})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'RESIGN_FAILED');applyServerGame(data.game)}catch{showToast('Не удалось завершить партию.')}finally{requestBusy=false}}
+async function resign(){if(gameOver||thinking||requestBusy||!serverGameId)return;if(!window.confirm('Сдаться и завершить партию?'))return;const init=window.WebApp?.initData||'';if(!init)return;requestBusy=true;try{const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_resign',gameId:serverGameId,initData:init})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'RESIGN_FAILED');applyServerGame(data.game)}catch{showToast('Не удалось завершить партию.')}finally{requestBusy=false}}
 window.CheckersOffline={resign,leave:()=>{stopGame();showScreen('menu-screen')}};
 function toggleSound(){const off=localStorage.getItem('checkers-sound')==='off';localStorage.setItem('checkers-sound',off?'on':'off');update()}
 function addControls(){const footer=document.querySelector('.bottom-controls');if(!footer)return;const soundButton=$('sound-btn')||$('sound-toggle');if(soundButton){soundButton.onclick=toggleSound;soundButton.setAttribute('aria-label','Звук')}const resignButton=$('resign-btn');if(resignButton)resignButton.onclick=resign}
