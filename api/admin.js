@@ -8,7 +8,7 @@ const USER_KEY_PREFIX='checkers:user:';
 const TOURNAMENT_SETTINGS_KEY='checkers:tournament:prize-battle:settings:v1';
 const TOURNAMENT_SETTINGS_DEFAULTS={title:'Битва за призы',lead:'Проверь свой уровень в русских шашках и поборись за призы. Купи билет, чтобы зарегистрировать участие в турнире.',startDate:'',endDate:'',datesNote:'Дата начала и окончания будут объявлены отдельно.',tableText:'Таблица и результаты появятся после объявления формата турнира.',rulesText:'Подробные правила, порядок определения победителей и выдачи призов будут опубликованы до старта.',prizeTitle:'Призы для лидеров',prizeText:'Фонд формируется из проданных билетов. Сумма и распределение призов будут опубликованы организатором до начала турнира.'};
 const CATALOG={
-  board_90s:{title:'СВО',image:'assets/boards/IMG_4486.jpeg'},board_svo:{title:'90-е',image:'assets/boards/IMG_4487.jpeg'},board_max:{title:'MAX',image:'assets/boards/IMG_4586.jpeg'},board_orbita:{title:'ОРБИТА',image:'assets/boards/IMG_4587.jpeg'},board_original:{title:'Оригинал',image:'assets/boards/IMG_4589.jpeg'}
+  board_90s:{title:'СВО',image:'assets/boards/IMG_4486.jpeg'},board_svo:{title:'90-е',image:'assets/boards/IMG_4487.jpeg'},board_max:{title:'MAX',image:'assets/boards/IMG_4586.jpeg'},board_orbita:{title:'ОРБИТА',image:'assets/boards/IMG_4587.jpeg'},board_5254:{title:'Новогодняя',image:'assets/boards/IMG_5254.jpeg'},board_original:{title:'Оригинал',image:'assets/boards/IMG_4589.jpeg'}
 };
 const BOARD_IDS=Object.keys(CATALOG);
 function escapeHtml(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
