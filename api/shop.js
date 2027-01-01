@@ -1,7 +1,7 @@
 import { auth, body, errorResponse, redis, reply } from './_lib.js';
 
-const CATALOG = { board_90s:{price:299},board_svo:{price:299},board_max:{price:299},board_orbita:{price:299},board_original:{price:0},master:{price:149},hints:{price:99},starter_pack:{price:599} };
-const BOARD_IDS = ['board_90s','board_svo','board_max','board_orbita','board_original'];
+const CATALOG = { board_90s:{price:299},board_svo:{price:299},board_max:{price:299},board_orbita:{price:299},board_5254:{price:1500},board_original:{price:0},master:{price:149},hints:{price:99},starter_pack:{price:599} };
+const BOARD_IDS = ['board_90s','board_svo','board_max','board_orbita','board_5254','board_original'];
 const DEFAULT_BOARD = 'board_original';
 const TOURNAMENT_SETTINGS_KEY='checkers:tournament:prize-battle:settings:v1';
 const TOURNAMENT_SETTINGS_DEFAULTS={title:'Битва за призы',lead:'Проверь свой уровень в русских шашках и поборись за призы. Купи билет, чтобы зарегистрировать участие в турнире.',startDate:'',endDate:'',datesNote:'Дата начала и окончания будут объявлены отдельно.',tableText:'Таблица и результаты появятся после объявления формата турнира.',rulesText:'Подробные правила, порядок определения победителей и выдачи призов будут опубликованы до старта.',prizeTitle:'Призы для лидеров',prizeText:'Фонд формируется из проданных билетов. Сумма и распределение призов будут опубликованы организатором до начала турнира.'};
