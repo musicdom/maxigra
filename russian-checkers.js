@@ -15,22 +15,28 @@ function showSticker(file,aiCapture=false,hold=false){
  stickerNode.src=encodeURI(STICKER_BASE+file);
  if(!hold)stickerTimer=setTimeout(()=>stickerNode?.classList.remove('is-visible','is-held'),2800);
 }
-function prepareMoveAnimation(from,to,delay=0){
+function prepareMoveAnimation(from,path,delay=0){
  const cell=board?.querySelector('.cell[data-r="'+from.r+'"][data-c="'+from.c+'"]');
- const piece=cell?.querySelector('.piece');if(!piece)return null;
- return {clone:piece.cloneNode(true),rect:piece.getBoundingClientRect(),to,delay};
+ const piece=cell?.querySelector('.piece');if(!piece||!Array.isArray(path)||!path.length)return null;
+ return {clone:piece.cloneNode(true),rect:piece.getBoundingClientRect(),path,delay};
 }
 function playMoveAnimations(items){
  (items||[]).filter(Boolean).forEach(item=>{
-  const target=board?.querySelector('.cell[data-r="'+item.to.r+'"][data-c="'+item.to.c+'"] .piece');
-  if(!target)return;
-  const end=target.getBoundingClientRect(),clone=item.clone;
-  clone.style.cssText+=';position:fixed!important;left:'+item.rect.left+'px!important;top:'+item.rect.top+'px!important;width:'+item.rect.width+'px!important;height:'+item.rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;transform:none!important';
-  document.body.appendChild(clone);target.style.opacity='0';
-  const dx=end.left-item.rect.left,dy=end.top-item.rect.top;
-  const animation=clone.animate([{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px)'}],{duration:300,delay:item.delay||0,easing:'cubic-bezier(.2,.75,.25,1)'});
-  animation.onfinish=()=>{clone.remove();target.style.opacity=''};
-  animation.oncancel=()=>{clone.remove();target.style.opacity=''};
+  const clone=item.clone,rect=item.rect;
+  clone.style.cssText+=';position:fixed!important;left:'+rect.left+'px!important;top:'+rect.top+'px!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;transform:none!important';
+  document.body.appendChild(clone);
+  const final=item.path[item.path.length-1],finalPiece=board?.querySelector('.cell[data-r="'+final.r+'"][data-c="'+final.c+'"] .piece');
+  if(finalPiece)finalPiece.style.opacity='0';
+  (async()=>{
+   try{
+    for(let i=0;i<item.path.length;i++){
+     const cell=board?.querySelector('.cell[data-r="'+item.path[i].r+'"][data-c="'+item.path[i].c+'"]');if(!cell)continue;
+     const target=cell.getBoundingClientRect(),left=target.left+(target.width-rect.width)/2,top=target.top+(target.height-rect.height)/2;
+     const animation=clone.animate([{left:clone.style.left,top:clone.style.top},{left:left+'px',top:top+'px'}],{duration:340,delay:i===0?(item.delay||0):35,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
+     await animation.finished;clone.style.left=left+'px';clone.style.top=top+'px';animation.cancel();
+    }
+   }catch{}finally{clone.remove();if(finalPiece)finalPiece.style.opacity=''}
+  })();
  });
 }
 function applyTheme(){
@@ -124,18 +130,18 @@ async function sendOfflineMove(from,to){
   const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_move',gameId:serverGameId,from,to,initData:init})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'MOVE_REJECTED');
   clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');
-  const game=data.game,animations=[],whiteBefore=pieces(W,boardState).length;
-  const playerAnimation=prepareMoveAnimation(from,to,0);if(playerAnimation)animations.push(playerAnimation);
-  const aiMove=game?.lastMove;
-  const sameAsPlayer=aiMove&&aiMove.from?.r===from.r&&aiMove.from?.c===from.c&&aiMove.to?.r===to.r&&aiMove.to?.c===to.c;
-  if(aiMove?.from&&aiMove?.to&&!sameAsPlayer){
-   const aiAnimation=prepareMoveAnimation(aiMove.from,aiMove.to,330);if(aiAnimation)animations.push(aiAnimation);
-   const beforePiece=board?.querySelector('.cell[data-r="'+aiMove.from.r+'"][data-c="'+aiMove.from.c+'"] .piece');
-   const wasKing=beforePiece?.classList.contains('piece-king');
-   const afterPiece=game.board?.[aiMove.to.r]?.[aiMove.to.c];
-   const becameKing=!wasKing&&!!(afterPiece&4);
-   if(becameKing)showSticker('Я дамка.png',true);
-   else if(aiMove.cap)showSticker(whiteBefore-pieces(W,game.board).length>1?'Попался.png':'Ой.png',true);
+  const game=data.game,animations=[];
+  const playerMove=game?.playerMove||{from,to};
+  const playerAnimation=prepareMoveAnimation(playerMove.from,[playerMove.to],0);if(playerAnimation)animations.push(playerAnimation);
+  const computerMoves=Array.isArray(game?.computerMoves)?game.computerMoves:[];
+  let captureCount=computerMoves.filter(move=>move.cap).length;
+  let promoted=computerMoves.some(move=>move.king);
+  if(computerMoves.length){
+   const first=computerMoves[0],path=computerMoves.map(move=>move.to);
+   const aiAnimation=prepareMoveAnimation(first.from,path,390);if(aiAnimation)animations.push(aiAnimation);
+   if(promoted)showSticker('Я дамка.png',true);
+   else if(captureCount>1)showSticker('Попался.png',true);
+   else if(captureCount===1)showSticker('Ой.png',true);
   }
   applyServerGame(game,animations);sound(game?.lastMove?.cap?'capture':'move');
  }catch(error){clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');showToast(error.message==='ILLEGAL_MOVE'?'Недопустимый ход.': 'Не удалось проверить ход. Повторите попытку.')}
