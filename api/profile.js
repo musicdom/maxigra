@@ -177,6 +177,12 @@ export async function GET(request){
         const raw=await redis('GET',[key]);if(!raw)continue;
         try{
           const s=JSON.parse(raw);
+          const hadLegacy=Object.prototype.hasOwnProperty.call(s,'win')||Object.prototype.hasOwnProperty.call(s,'loss')||Object.prototype.hasOwnProperty.call(s,'draw');
+          if(hadLegacy){
+            s.wins=Number(s.wins||s.win||0);s.losses=Number(s.losses||s.loss||0);s.draws=Number(s.draws||s.draw||0);
+            delete s.win;delete s.loss;delete s.draw;
+            await redis('SET',[key,JSON.stringify(s)]);
+          }
           if(Number(s.games||0)>0)rows.push({id:String(s.id),name:s.name||'Игрок',username:s.username||'',photo:s.photo||'',games:Number(s.games||0),wins:Number(s.wins||0),losses:Number(s.losses||0),draws:Number(s.draws||0)});
         }catch{}
       }
