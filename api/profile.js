@@ -63,6 +63,7 @@ function search(board,side,depth,alpha,beta,chain=null) {
   return best;
 }
 function computerTurn(s) {
+  const computerMoves=[];
   const level=Math.min(4,Math.max(1,Number(s.aiLevel)||1));
   const depth=level>=4?5:level===3?4:level===2?3:2;
   let guard=0;
@@ -77,8 +78,11 @@ function computerTurn(s) {
       const score=search(b,chain?2:1,depth-1,-Infinity,Infinity,chain);
       if(score>best){best=score;chosen=item;}
     }
+    computerMoves.push({from:{...chosen.from},to:{r:chosen.move.r,c:chosen.move.c},cap:chosen.move.cap||null});
     advance(s,chosen.from,chosen.move);
+    computerMoves[computerMoves.length-1].king=king(s.board[chosen.move.r][chosen.move.c]);
   }
+  s.computerMoves=computerMoves;
 }
 async function recordStats(user,s,result) {
   if(s.statsRecorded)return;
@@ -89,7 +93,8 @@ async function recordStats(user,s,result) {
   let stats={id:String(user.id),name:user.name||'Игрок',username:user.username||'',photo:user.photo||'',games:0,wins:0,losses:0,draws:0};
   if(raw)try{stats={...stats,...JSON.parse(raw)}}catch{}
   stats.games=Number(stats.games||0)+1;
-  stats[result]=Number(stats[result]||0)+1;
+  const resultField=result==='win'?'wins':result==='loss'?'losses':'draws';
+  stats[resultField]=Number(stats[resultField]||0)+1;
   stats.name=user.name||stats.name;stats.username=user.username||stats.username;stats.photo=user.photo||stats.photo;stats.updatedAt=Date.now();
   await redis('SET',[key,JSON.stringify(stats)]);
   s.statsRecorded=true;
@@ -132,6 +137,8 @@ async function handleOffline(user,data) {
       const legal=legalMoves(s,1).filter(x=>x.from.r===from.r&&x.from.c===from.c).map(x=>x.move);
       const move=legal.find(x=>x.r===to.r&&x.c===to.c);
       if(!move)return reply({ok:false,error:'ILLEGAL_MOVE'},400);
+      s.playerMove={from,to,cap:move.cap||null};
+      s.computerMoves=[];
       advance(s,from,move);
       if(s.status==='playing'&&s.turn===2)computerTurn(s);
       if(s.status==='finished')await recordStats(user,s,s.winner==='draw'?'draw':s.winner===1?'win':'loss');
@@ -142,7 +149,7 @@ async function handleOffline(user,data) {
   } catch(error) {return errorResponse(error);}
   finally {if(lockKey&&lockToken)try{await redis('EVAL',["if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,lockKey,lockToken])}catch{}}
 }
-function publicState(s){return {id:s.id,board:s.board,turn:s.turn,chain:s.chain,status:s.status,winner:s.winner,halfMoves:s.halfMoves,lastMove:s.lastMove};}
+function publicState(s){return {id:s.id,board:s.board,turn:s.turn,chain:s.chain,status:s.status,winner:s.winner,halfMoves:s.halfMoves,lastMove:s.lastMove,playerMove:s.playerMove||null,computerMoves:s.computerMoves||[]};}
 
 const statsKey = (id,mode='offline') => `checkers:stats:${mode}:${id}`;
 
