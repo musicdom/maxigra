@@ -50,7 +50,7 @@ function update(){
   const next=yourTurn?'your':isThinking?'thinking':'idle';
   if(next!==prev){turnBox.dataset.state=next;turnBox.classList.remove('turn-arrived');void turnBox.offsetWidth;if(next!=='idle')turnBox.classList.add('turn-arrived')}
  }
- const mandatory=!chain&&hasCapture(turn,boardState),captureState=chain?'chain':mandatory?'mandatory':'';
+ const mandatory=boardReady&&!chain&&hasCapture(turn,boardState),captureState=chain?'chain':mandatory?'mandatory':'';
  if(infoEl){infoEl.className='player-label capture-info'+(captureState?' capture-info--'+captureState:'');infoEl.textContent=chain?'Продолжайте взятие':mandatory?'Взятие обязательно':'';}
  if(thinkingEl){thinkingEl.className='player-label thinking-indicator';thinkingEl.textContent=thinking?'Компьютер думает':'';}
  const mc=$('move-count');if(mc)mc.textContent=Math.floor(halfMoves/2)+1;const h=$('shop-hints');if(h&&window.CheckersShop)h.textContent=window.CheckersShop.state.hints||0;const soundEl=$('sound-toggle');if(soundEl)soundEl.textContent=localStorage.getItem('checkers-sound')==='off'?'🔇':'🔊'
