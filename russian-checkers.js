@@ -15,6 +15,24 @@ function showSticker(file,aiCapture=false,hold=false){
  stickerNode.src=encodeURI(STICKER_BASE+file);
  if(!hold)stickerTimer=setTimeout(()=>stickerNode?.classList.remove('is-visible','is-held'),2800);
 }
+function prepareMoveAnimation(from,to,delay=0){
+ const cell=board?.querySelector('.cell[data-r="'+from.r+'"][data-c="'+from.c+'"]');
+ const piece=cell?.querySelector('.piece');if(!piece)return null;
+ return {clone:piece.cloneNode(true),rect:piece.getBoundingClientRect(),to,delay};
+}
+function playMoveAnimations(items){
+ (items||[]).filter(Boolean).forEach(item=>{
+  const target=board?.querySelector('.cell[data-r="'+item.to.r+'"][data-c="'+item.to.c+'"] .piece');
+  if(!target)return;
+  const end=target.getBoundingClientRect(),clone=item.clone;
+  clone.style.cssText+=';position:fixed!important;left:'+item.rect.left+'px!important;top:'+item.rect.top+'px!important;width:'+item.rect.width+'px!important;height:'+item.rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;transform:none!important';
+  document.body.appendChild(clone);target.style.opacity='0';
+  const dx=end.left-item.rect.left,dy=end.top-item.rect.top;
+  const animation=clone.animate([{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px)'}],{duration:300,delay:item.delay||0,easing:'cubic-bezier(.2,.75,.25,1)'});
+  animation.onfinish=()=>{clone.remove();target.style.opacity=''};
+  animation.oncancel=()=>{clone.remove();target.style.opacity=''};
+ });
+}
 function applyTheme(){
  if(!board)return;
  const s=window.CheckersShop?.state||{};
@@ -93,20 +111,34 @@ async function startGame(){
  }catch(error){console.error('Offline game start failed at '+phase+':',error,error?.stack);showToast(error.message==='MAX_INIT_DATA_REQUIRED'?'Не получены данные авторизации MAX.':'Не удалось начать партию ('+phase+'): '+(error.message||String(error)||'ошибка сервера'));showScreen('menu-screen')}
  finally{requestBusy=false;thinking=false;update()}
 }
-function applyServerGame(game){
+function applyServerGame(game,animations=[]){
  boardState=game.board.map(row=>row.slice());turn=Number(game.turn||1);chain=game.chain||null;selected=chain?{r:chain.r,c:chain.c}:null;
- halfMoves=Number(game.halfMoves||0);lastMove=game.lastMove||null;gameOver=false;thinking=false;render();update();
+ halfMoves=Number(game.halfMoves||0);lastMove=game.lastMove||null;gameOver=false;thinking=false;render();update();playMoveAnimations(animations);
  if(game.status==='finished'){const result=game.winner==='draw'?'Ничья':Number(game.winner)===1?'Белые':'Чёрные';finish(result)}
 }
 async function sendOfflineMove(from,to){
  if(requestBusy||gameOver||!serverGameId)return;
  const init=window.WebApp?.initData||'';if(!init){showToast('Сессия MAX не найдена');return}
- requestBusy=true;thinking=true;update();
+ requestBusy=true;thinking=true;update();showSticker('Думаю.png');
  try{
   const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_move',gameId:serverGameId,from,to,initData:init})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'MOVE_REJECTED');
-  applyServerGame(data.game);sound('move');
- }catch(error){showToast(error.message==='ILLEGAL_MOVE'?'Недопустимый ход.': 'Не удалось проверить ход. Повторите попытку.')}
+  clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');
+  const game=data.game,animations=[];
+  const playerAnimation=prepareMoveAnimation(from,to,0);if(playerAnimation)animations.push(playerAnimation);
+  const aiMove=game?.lastMove;
+  const sameAsPlayer=aiMove&&aiMove.from?.r===from.r&&aiMove.from?.c===from.c&&aiMove.to?.r===to.r&&aiMove.to?.c===to.c;
+  if(aiMove?.from&&aiMove?.to&&!sameAsPlayer){
+   const aiAnimation=prepareMoveAnimation(aiMove.from,aiMove.to,330);if(aiAnimation)animations.push(aiAnimation);
+   const beforePiece=board?.querySelector('.cell[data-r="'+aiMove.from.r+'"][data-c="'+aiMove.from.c+'"] .piece');
+   const wasKing=beforePiece?.classList.contains('piece-king');
+   const afterPiece=game.board?.[aiMove.to.r]?.[aiMove.to.c];
+   const becameKing=!wasKing&&!!(afterPiece&4);
+   if(becameKing)showSticker('Я дамка.png',true);
+   else if(aiMove.cap)showSticker('Ой.png',true);
+  }
+  applyServerGame(game,animations);sound(game?.lastMove?.cap?'capture':'move');
+ }catch(error){clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');showToast(error.message==='ILLEGAL_MOVE'?'Недопустимый ход.': 'Не удалось проверить ход. Повторите попытку.')}
  finally{requestBusy=false;thinking=false;update()}
 }
 function choose(r,c){
