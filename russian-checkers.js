@@ -23,7 +23,7 @@ function prepareMoveAnimation(from,path,delay=0){
 function playMoveAnimations(items){
  (items||[]).filter(Boolean).forEach(item=>{
   const clone=item.clone,rect=item.rect;
-  clone.style.cssText+=';position:fixed!important;left:'+rect.left+'px!important;top:'+rect.top+'px!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;transform:none!important';
+  clone.style.cssText+=';position:fixed!important;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px!important;height:'+rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;transform:none!important';
   document.body.appendChild(clone);
   const final=item.path[item.path.length-1],finalPiece=board?.querySelector('.cell[data-r="'+final.r+'"][data-c="'+final.c+'"] .piece');
   if(finalPiece)finalPiece.style.opacity='0';
@@ -129,6 +129,7 @@ async function sendOfflineMove(from,to){
  try{
   const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_move',gameId:serverGameId,from,to,initData:init})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'MOVE_REJECTED');
+  clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');
   clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');
   const game=data.game,animations=[];
   const playerMove=game?.playerMove||{from,to};
