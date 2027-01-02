@@ -26,25 +26,28 @@ function playMoveAnimations(items){
   const final=item.path[item.path.length-1];
   const finalPiece=final?board?.querySelector('.cell[data-r="'+final.r+'"][data-c="'+final.c+'"] .piece'):null;
   (async()=>{
+   let hiddenPiece=null;
    try{
-    if(item.delay)await new Promise(resolve=>setTimeout(resolve,item.delay));
-    clone.style.cssText+=';position:fixed!important;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px!important;height:'+rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;transform:translate3d(0,0,0)!important;will-change:transform!important';
+    // Put the moving copy on screen and hide its final rendered counterpart immediately.
+    // Delaying only the motion (not insertion) prevents the piece from blinking out.
+    clone.style.cssText+=';position:fixed!important;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px!important;height:'+rect.height+'px!important;margin:0!important;z-index:9999!important;pointer-events:none!important;will-change:transform!important';
     document.body.appendChild(clone);
-    if(finalPiece)finalPiece.style.opacity='0';
+    if(finalPiece){hiddenPiece=finalPiece;finalPiece.style.visibility='hidden';}
+    if(item.delay)await new Promise(resolve=>setTimeout(resolve,item.delay));
     let currentLeft=rect.left,currentTop=rect.top;
     for(let i=0;i<item.path.length;i++){
      const cell=board?.querySelector('.cell[data-r="'+item.path[i].r+'"][data-c="'+item.path[i].c+'"]');if(!cell)continue;
      const target=cell.getBoundingClientRect();
      const nextLeft=target.left+(target.width-rect.width)/2,nextTop=target.top+(target.height-rect.height)/2;
      const dx=nextLeft-currentLeft,dy=nextTop-currentTop;
-     const animation=clone.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+dx+'px,'+dy+'px,0)'}],{duration:360,easing:'cubic-bezier(.22,.61,.36,1)',fill:'forwards'});
+     const animation=clone.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+dx+'px,'+dy+'px,0)'}],{duration:420,easing:'cubic-bezier(.22,.61,.36,1)',fill:'forwards'});
      await animation.finished;
      currentLeft=nextLeft;currentTop=nextTop;
-     clone.style.left=currentLeft+'px';clone.style.top=currentTop+'px';clone.style.transform='translate3d(0,0,0)';
+     clone.style.left=currentLeft+'px';clone.style.top=currentTop+'px';
      animation.cancel();
     }
    }catch(error){console.warn('Checkers move animation interrupted:',error)}
-   finally{clone.remove();if(finalPiece)finalPiece.style.opacity=''}
+   finally{clone.remove();if(hiddenPiece)hiddenPiece.style.visibility=''}
   })();
  });
 }
