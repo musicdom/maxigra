@@ -37,7 +37,8 @@ function render(){
  }
 }
 function update(){
- if(whiteEl)whiteEl.textContent=pieces(W,boardState).length;if(blackEl)blackEl.textContent=pieces(B,boardState).length;
+ const boardReady=Array.isArray(boardState)&&boardState.length===8&&boardState.every(row=>Array.isArray(row)&&row.length===8);
+ if(whiteEl)whiteEl.textContent=boardReady?pieces(W,boardState).length:0;if(blackEl)blackEl.textContent=boardReady?pieces(B,boardState).length:0;
  if(turnEl)turnEl.textContent=turn===W?'Белые':'Компьютер';
  const turnBox=turnEl?.closest('.turn-box');
  if(turnBox){
