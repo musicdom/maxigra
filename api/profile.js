@@ -92,6 +92,11 @@ async function recordStats(user,s,result) {
   const key=statsFor(user.id),raw=await redis('GET',[key]);
   let stats={id:String(user.id),name:user.name||'Игрок',username:user.username||'',photo:user.photo||'',games:0,wins:0,losses:0,draws:0};
   if(raw)try{stats={...stats,...JSON.parse(raw)}}catch{}
+  // Migrate counters written by the earlier bug (win/loss/draw instead of wins/losses/draws).
+  stats.wins=Number(stats.wins||stats.win||0);
+  stats.losses=Number(stats.losses||stats.loss||0);
+  stats.draws=Number(stats.draws||stats.draw||0);
+  delete stats.win;delete stats.loss;delete stats.draw;
   stats.games=Number(stats.games||0)+1;
   const resultField=result==='win'?'wins':result==='loss'?'losses':'draws';
   stats[resultField]=Number(stats[resultField]||0)+1;
