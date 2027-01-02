@@ -124,7 +124,7 @@ async function sendOfflineMove(from,to){
   const response=await fetch(window.maxigraApiUrl('/api/profile'),{method:'POST',headers:{'content-type':'application/json','x-max-init-data':init},body:JSON.stringify({action:'offline_move',gameId:serverGameId,from,to,initData:init})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'MOVE_REJECTED');
   clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');
-  const game=data.game,animations=[];
+  const game=data.game,animations=[],whiteBefore=pieces(W,boardState).length;
   const playerAnimation=prepareMoveAnimation(from,to,0);if(playerAnimation)animations.push(playerAnimation);
   const aiMove=game?.lastMove;
   const sameAsPlayer=aiMove&&aiMove.from?.r===from.r&&aiMove.from?.c===from.c&&aiMove.to?.r===to.r&&aiMove.to?.c===to.c;
@@ -135,7 +135,7 @@ async function sendOfflineMove(from,to){
    const afterPiece=game.board?.[aiMove.to.r]?.[aiMove.to.c];
    const becameKing=!wasKing&&!!(afterPiece&4);
    if(becameKing)showSticker('Я дамка.png',true);
-   else if(aiMove.cap)showSticker('Ой.png',true);
+   else if(aiMove.cap)showSticker(whiteBefore-pieces(W,game.board).length>1?'Попался.png':'Ой.png',true);
   }
   applyServerGame(game,animations);sound(game?.lastMove?.cap?'capture':'move');
  }catch(error){clearTimeout(stickerTimer);stickerNode?.classList.remove('is-visible','is-held','is-ai-capture');showToast(error.message==='ILLEGAL_MOVE'?'Недопустимый ход.': 'Не удалось проверить ход. Повторите попытку.')}
